@@ -1,7 +1,8 @@
 import * as Notifications from 'expo-notifications';
+import { AndroidImportance } from 'expo-notifications';
 import { Platform } from 'react-native';
 import { addDays, atTime, dayKey, minutesToTime, timeToMinutes } from './date';
-import { ROUTINE_META, ROUTINES, useStore } from './store';
+import { habitsForDay, ROUTINE_META, ROUTINES, useStore } from './store';
 
 const CHANNEL = 'reminders';
 const DAYS_AHEAD = 7;
@@ -22,7 +23,7 @@ export async function initNotifications(): Promise<boolean> {
   if (Platform.OS === 'android') {
     await Notifications.setNotificationChannelAsync(CHANNEL, {
       name: 'Reminders',
-      importance: Notifications.AndroidImportance.HIGH,
+      importance: AndroidImportance.HIGH,
       vibrationPattern: [0, 200, 120, 200],
       lightColor: '#FF8A5B',
     });
@@ -76,7 +77,7 @@ export async function rescheduleReminders() {
     const doneIds = completions[key] ?? [];
 
     for (const r of ROUTINES) {
-      const list = habits.filter((h) => h.routine === r);
+      const list = habitsForDay(habits, day).filter((h) => h.routine === r && h.remind !== false);
       if (!list.length) continue;
       const remaining = list.filter((h) => !doneIds.includes(h.id));
       if (!remaining.length) continue;
@@ -88,7 +89,7 @@ export async function rescheduleReminders() {
         await scheduleAt(
           atTime(day, time),
           `${emoji} ${label} routine`,
-          `${list.length} small habit${list.length > 1 ? 's' : ''}. Start with: ${first.emoji} ${first.name}`,
+          `${list.length} small habit${list.length > 1 ? 's' : ''}. Start with: ${first.name}`,
           'routine',
         );
       }
@@ -97,7 +98,7 @@ export async function rescheduleReminders() {
         await scheduleAt(
           atTime(day, nudgeTime),
           `Still waiting on your ${label.toLowerCase()} routine`,
-          `No pressure. Just do one: ${first.emoji} ${first.name}. Two minutes counts.`,
+          `No pressure. Just do one: ${first.name}. Two minutes counts.`,
           'nudge',
         );
       }
@@ -135,4 +136,10 @@ export async function sendTestNotification() {
     content: { title: '👋 Momentum', body: 'Notifications are working.', data: { kind: 'timer' } },
     trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: 2, channelId: CHANNEL },
   });
+}
+
+export async function notificationsGranted(): Promise<boolean> {
+  if (!supported) return false;
+  const p = await Notifications.getPermissionsAsync();
+  return p.granted;
 }

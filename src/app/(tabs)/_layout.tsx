@@ -1,10 +1,14 @@
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { Tabs } from 'expo-router/js-tabs';
-import { Text } from 'react-native';
-import { colors } from '../../lib/theme';
+import { ComponentProps } from 'react';
+import { ColorValue } from 'react-native';
+import { colors, fonts } from '../../lib/theme';
 
-const icon = (emoji: string) =>
-  function TabIcon({ focused }: { focused: boolean }) {
-    return <Text style={{ fontSize: 20, opacity: focused ? 1 : 0.55 }}>{emoji}</Text>;
+type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
+
+const icon = (name: IconName, activeName: IconName = name) =>
+  function TabIcon({ focused, color }: { focused: boolean; color: ColorValue }) {
+    return <MaterialCommunityIcons name={focused ? activeName : name} size={24} color={typeof color === 'string' ? color : undefined} />;
   };
 
 export default function TabsLayout() {
@@ -12,18 +16,24 @@ export default function TabsLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarStyle: { backgroundColor: colors.card, borderTopColor: colors.border, height: 64, paddingTop: 6 },
+        tabBarStyle: {
+          backgroundColor: colors.card,
+          borderTopWidth: 0,
+          height: 68,
+          paddingTop: 8,
+          boxShadow: '0px -4px 18px rgba(91, 42, 16, 0.06)',
+        },
         tabBarActiveTintColor: colors.accent,
-        tabBarInactiveTintColor: colors.muted,
-        tabBarLabelStyle: { fontSize: 11, fontWeight: '600', marginBottom: 6 },
+        tabBarInactiveTintColor: colors.faint,
+        tabBarLabelStyle: { fontSize: 11, fontFamily: fonts.medium, marginBottom: 8 },
         sceneStyle: { backgroundColor: colors.bg },
       }}
     >
-      <Tabs.Screen name="index" options={{ title: 'Today', tabBarIcon: icon('🏠') }} />
-      <Tabs.Screen name="focus" options={{ title: 'Focus', tabBarIcon: icon('⏳') }} />
-      <Tabs.Screen name="tasks" options={{ title: 'Tasks', tabBarIcon: icon('🧩') }} />
-      <Tabs.Screen name="reflect" options={{ title: 'Reflect', tabBarIcon: icon('📝') }} />
-      <Tabs.Screen name="progress" options={{ title: 'Progress', tabBarIcon: icon('📈') }} />
+      <Tabs.Screen name="index" options={{ title: 'Today', tabBarIcon: icon('home-variant-outline', 'home-variant') }} />
+      <Tabs.Screen name="focus" options={{ title: 'Focus', tabBarIcon: icon('timer-sand') }} />
+      <Tabs.Screen name="tasks" options={{ title: 'Tasks', tabBarIcon: icon('puzzle-outline', 'puzzle') }} />
+      <Tabs.Screen name="reflect" options={{ title: 'Reflect', tabBarIcon: icon('notebook-edit-outline', 'notebook-edit') }} />
+      <Tabs.Screen name="progress" options={{ title: 'Insights', tabBarIcon: icon('chart-bar') }} />
     </Tabs>
   );
 }

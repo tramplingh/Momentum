@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { addDays, dayKey, parseDayKey, timeToMinutes } from './date';
+import { TileColor } from './theme';
 
 export type RoutineKey = 'morning' | 'afternoon' | 'evening';
 export const ROUTINES: RoutineKey[] = ['morning', 'afternoon', 'evening'];
@@ -14,7 +15,12 @@ export const ROUTINE_META: Record<RoutineKey, { label: string; emoji: string }> 
 export type Habit = {
   id: string;
   name: string;
-  emoji: string;
+  emoji: string; // legacy fallback when no icon
+  icon?: string; // MaterialCommunityIcons name
+  color?: TileColor;
+  minutes?: number; // how long one session takes
+  days?: number[]; // 0=Sun..6=Sat; empty/undefined = every day
+  remind?: boolean; // include in routine reminders (default true)
   routine: RoutineKey;
   createdAt: string; // day key
 };
@@ -58,6 +64,7 @@ export type ActiveTimer = {
 };
 
 export type Settings = {
+  name: string;
   routineTimes: Record<RoutineKey, string>;
   routineReminders: boolean;
   nudges: boolean;
@@ -107,6 +114,7 @@ type Actions = {
 export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
 
 const defaultSettings: Settings = {
+  name: '',
   routineTimes: { morning: '07:30', afternoon: '13:00', evening: '21:00' },
   routineReminders: true,
   nudges: true,
@@ -231,35 +239,67 @@ export function isDone(completions: State['completions'], habitId: string, day: 
   return completions[day]?.includes(habitId) ?? false;
 }
 
+export function isScheduled(h: Pick<Habit, 'days'>, d: Date): boolean {
+  return !h.days || h.days.length === 0 || h.days.includes(d.getDay());
+}
+
+/** Habits that apply on a given day (scheduled, and already created by then). */
+export function habitsForDay(habits: Habit[], d: Date): Habit[] {
+  const k = dayKey(d);
+  return habits.filter((h) => h.createdAt <= k && isScheduled(h, d));
+}
+
 /**
- * Consecutive days completed, ending today. If today isn't done yet the streak
- * counts back from yesterday, so it doesn't look "broken" in the morning.
+ * Consecutive scheduled days completed, ending today. Unscheduled days are
+ * skipped. If today isn't done yet the streak counts back from the previous
+ * scheduled day, so it doesn't look "broken" in the morning.
  */
-export function streakFor(completions: State['completions'], habitId: string, today = new Date()): number {
+export function streakFor(completions: State['completions'], habit: Habit, today = new Date()): number {
   let d = today;
-  if (!isDone(completions, habitId, dayKey(d))) d = addDays(d, -1);
   let n = 0;
-  while (isDone(completions, habitId, dayKey(d)) && n < 3650) {
-    n++;
+  let first = true;
+  for (let guard = 0; guard < 3650; guard++) {
+    const k = dayKey(d);
+    if (k < habit.createdAt) break;
+    if (isScheduled(habit, d)) {
+      if (isDone(completions, habit.id, k)) n++;
+      else if (!first) break;
+    }
+    first = false;
     d = addDays(d, -1);
   }
   return n;
 }
 
-export function bestStreakFor(completions: State['completions'], habitId: string): number {
-  const days = Object.keys(completions)
-    .filter((k) => completions[k].includes(habitId))
-    .sort();
+export function bestStreakFor(completions: State['completions'], habit: Habit, today = new Date()): number {
   let best = 0;
   let run = 0;
-  let prev: Date | null = null;
-  for (const k of days) {
-    const d = parseDayKey(k);
-    run = prev && dayKey(addDays(prev, 1)) === k ? run + 1 : 1;
-    best = Math.max(best, run);
-    prev = d;
+  let d = parseDayKey(habit.createdAt);
+  const end = dayKey(today);
+  for (let guard = 0; guard < 3650 && dayKey(d) <= end; guard++) {
+    if (isScheduled(habit, d)) {
+      if (isDone(completions, habit.id, dayKey(d))) {
+        run++;
+        best = Math.max(best, run);
+      } else if (dayKey(d) !== end) run = 0;
+    }
+    d = addDays(d, 1);
   }
   return best;
+}
+
+/** Share of scheduled habit-days completed over the last `days` days. */
+export function completionRate(completions: State['completions'], habits: Habit[], days: number, today = new Date()) {
+  let possible = 0;
+  let achieved = 0;
+  for (let i = 0; i < days; i++) {
+    const d = addDays(today, -i);
+    for (const h of habitsForDay(habits, d)) {
+      possible++;
+      if (isDone(completions, h.id, dayKey(d))) achieved++;
+    }
+  }
+  return possible ? achieved / possible : 0;
 }
 
 /** Which routine "now" falls in, based on configured start times. */
@@ -282,13 +322,14 @@ export function nextStep(task: Task): Step | undefined {
 }
 
 export const STARTER_HABITS: Omit<Habit, 'id' | 'createdAt'>[] = [
-  { name: 'Drink a glass of water', emoji: '💧', routine: 'morning' },
-  { name: 'Make the bed', emoji: '🛏️', routine: 'morning' },
-  { name: 'Pick today’s one thing', emoji: '🎯', routine: 'morning' },
-  { name: '10 min walk', emoji: '🚶', routine: 'afternoon' },
-  { name: 'Clear inbox / messages', emoji: '📥', routine: 'afternoon' },
-  { name: 'Phone away 30 min before bed', emoji: '📵', routine: 'evening' },
-  { name: 'Read 10 pages', emoji: '📖', routine: 'evening' },
+  { name: 'Drink a glass of water', emoji: '💧', icon: 'cup-water', color: 'peach', minutes: 2, routine: 'morning' },
+  { name: 'Make the bed', emoji: '🛏️', icon: 'bed', color: 'blue', minutes: 2, routine: 'morning' },
+  { name: 'Pick today’s one thing', emoji: '🎯', icon: 'target', color: 'lilac', minutes: 2, routine: 'morning' },
+  { name: 'Meditate to relax', emoji: '🧘', icon: 'meditation', color: 'green', minutes: 5, routine: 'morning' },
+  { name: 'Go for a short walk', emoji: '🚶', icon: 'walk', color: 'yellow', minutes: 10, routine: 'afternoon' },
+  { name: 'Clear inbox / messages', emoji: '📥', icon: 'email-outline', color: 'blue', minutes: 10, routine: 'afternoon' },
+  { name: 'Phone away before bed', emoji: '📵', icon: 'cellphone-off', color: 'pink', minutes: 30, routine: 'evening' },
+  { name: 'Read 10 pages', emoji: '📖', icon: 'book-open-variant', color: 'green', minutes: 15, routine: 'evening' },
 ];
 
 export const BLOCKERS = [

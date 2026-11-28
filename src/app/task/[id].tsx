@@ -1,7 +1,7 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
-import { Button, Card, Check, confirm, Input, Muted, ProgressBar, Screen, Section, styles } from '../../components/ui';
+import { Pressable, View } from 'react-native';
+import { Button, Card, Check, confirm, Input, Muted, ProgressBar, Screen, Section, styles, Text } from '../../components/ui';
 import { nextStep, useStore } from '../../lib/store';
 import { startTimer } from '../../lib/timer';
 import { colors, space } from '../../lib/theme';

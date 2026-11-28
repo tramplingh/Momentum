@@ -1,5 +1,6 @@
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import * as Haptics from 'expo-haptics';
-import { ReactNode } from 'react';
+import { ComponentProps, ReactNode } from 'react';
 import {
   Alert,
   Platform,
@@ -7,14 +8,24 @@ import {
   ScrollView,
   StyleProp,
   StyleSheet,
-  Text,
   TextInput,
   TextInputProps,
+  TextStyle,
   View,
   ViewStyle,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { colors, radius, space } from '../lib/theme';
+import { Habit } from '../lib/store';
+import { colors, fonts, radius, shadow, space, TILE_COLORS } from '../lib/theme';
+import { Text } from './Text';
+
+export { Text };
+
+export type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
+
+export function Icon({ name, size = 22, color = colors.text }: { name: IconName; size?: number; color?: string }) {
+  return <MaterialCommunityIcons name={name} size={size} color={color} />;
+}
 
 export function tap(kind: 'light' | 'success' = 'light') {
   if (Platform.OS === 'web') return;
@@ -37,29 +48,35 @@ export function Screen({
   children,
   scroll = true,
   edges = ['top'],
+  overlay,
 }: {
   children: ReactNode;
   scroll?: boolean;
   edges?: ('top' | 'bottom')[];
+  overlay?: ReactNode;
 }) {
   return (
     <SafeAreaView style={styles.screen} edges={edges}>
       {scroll ? (
-        <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
           {children}
         </ScrollView>
       ) : (
         <View style={[styles.scroll, { flex: 1 }]}>{children}</View>
       )}
+      {overlay}
     </SafeAreaView>
   );
 }
 
-export function Title({ children, sub }: { children: ReactNode; sub?: string }) {
+export function Title({ children, sub, right }: { children: ReactNode; sub?: string; right?: ReactNode }) {
   return (
-    <View style={{ marginBottom: space.lg }}>
-      {sub ? <Text style={styles.sub}>{sub}</Text> : null}
-      <Text style={styles.title}>{children}</Text>
+    <View style={[styles.row, { marginBottom: space.xl, alignItems: 'flex-start' }]}>
+      <View style={{ flex: 1 }}>
+        <Text style={styles.title}>{children}</Text>
+        {sub ? <Text style={styles.sub}>{sub}</Text> : null}
+      </View>
+      {right}
     </View>
   );
 }
@@ -76,6 +93,15 @@ export function Section({ title, right, children }: { title: string; right?: Rea
   );
 }
 
+export function Label({ children, right }: { children: ReactNode; right?: ReactNode }) {
+  return (
+    <View style={[styles.row, { justifyContent: 'space-between', marginBottom: space.sm, marginTop: space.lg }]}>
+      <Text style={{ color: colors.muted, fontSize: 15 }}>{children}</Text>
+      {right}
+    </View>
+  );
+}
+
 export function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
   return <View style={[styles.card, style]}>{children}</View>;
 }
@@ -83,17 +109,16 @@ export function Card({ children, style }: { children: ReactNode; style?: StylePr
 type ButtonProps = {
   label: string;
   onPress: () => void;
-  variant?: 'primary' | 'secondary' | 'ghost' | 'danger';
+  variant?: 'primary' | 'secondary' | 'dark' | 'ghost' | 'danger';
   small?: boolean;
   disabled?: boolean;
+  icon?: IconName;
   style?: StyleProp<ViewStyle>;
 };
 
-export function Button({ label, onPress, variant = 'primary', small, disabled, style }: ButtonProps) {
-  const bg =
-    variant === 'primary' ? colors.accent : variant === 'secondary' ? colors.cardHi : 'transparent';
-  const fg =
-    variant === 'primary' ? '#1A1020' : variant === 'danger' ? colors.danger : variant === 'ghost' ? colors.muted : colors.text;
+export function Button({ label, onPress, variant = 'primary', small, disabled, icon, style }: ButtonProps) {
+  const bg = { primary: colors.accent, secondary: colors.card, dark: colors.brown, ghost: 'transparent', danger: 'transparent' }[variant];
+  const fg = { primary: colors.white, secondary: colors.text, dark: colors.white, ghost: colors.muted, danger: colors.danger }[variant];
   return (
     <Pressable
       accessibilityRole="button"
@@ -105,11 +130,12 @@ export function Button({ label, onPress, variant = 'primary', small, disabled, s
       style={({ pressed }) => [
         styles.button,
         small && styles.buttonSmall,
-        { backgroundColor: bg, opacity: disabled ? 0.4 : pressed ? 0.75 : 1 },
-        variant === 'danger' && { borderWidth: 1, borderColor: colors.danger },
+        { backgroundColor: bg, opacity: disabled ? 0.4 : pressed ? 0.8 : 1 },
+        variant === 'secondary' && shadow,
         style,
       ]}
     >
+      {icon ? <Icon name={icon} size={small ? 16 : 20} color={fg} /> : null}
       <Text style={[styles.buttonText, small && { fontSize: 14 }, { color: fg }]}>{label}</Text>
     </Pressable>
   );
@@ -119,11 +145,12 @@ export function Chip({
   label,
   active,
   onPress,
-  color = colors.accent,
+  icon,
 }: {
   label: string;
   active?: boolean;
   onPress?: () => void;
+  icon?: IconName;
   color?: string;
 }) {
   return (
@@ -132,34 +159,115 @@ export function Chip({
         tap();
         onPress?.();
       }}
-      style={[
-        styles.chip,
-        active && { backgroundColor: color + '2A', borderColor: color },
-      ]}
+      style={[styles.chip, active && { backgroundColor: colors.dark }]}
     >
-      <Text style={[styles.chipText, active && { color }]}>{label}</Text>
+      {icon ? <Icon name={icon} size={16} color={active ? colors.white : colors.muted} /> : null}
+      <Text style={[styles.chipText, active && { color: colors.white }]}>{label}</Text>
     </Pressable>
   );
 }
 
-export function Check({ done, onPress, size = 30 }: { done: boolean; onPress: () => void; size?: number }) {
+/** Round white button with a single icon, like the ✕ in the header. */
+export function CircleButton({ icon, onPress, size = 48, style }: { icon: IconName; onPress: () => void; size?: number; style?: StyleProp<ViewStyle> }) {
+  return (
+    <Pressable
+      hitSlop={8}
+      onPress={() => {
+        tap();
+        onPress();
+      }}
+      style={[
+        { width: size, height: size, borderRadius: size / 2, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
+        shadow,
+        style,
+      ]}
+    >
+      <Icon name={icon} size={size * 0.45} />
+    </Pressable>
+  );
+}
+
+export function Fab({ onPress }: { onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityLabel="Add habit"
+      onPress={() => {
+        tap();
+        onPress();
+      }}
+      style={({ pressed }) => [styles.fab, { opacity: pressed ? 0.85 : 1 }]}
+    >
+      <Icon name="plus" size={30} color={colors.white} />
+    </Pressable>
+  );
+}
+
+export function Check({ done, onPress, size = 26, disabled }: { done: boolean; onPress: () => void; size?: number; disabled?: boolean }) {
   return (
     <Pressable
       accessibilityRole="checkbox"
-      accessibilityState={{ checked: done }}
-      hitSlop={10}
+      accessibilityState={{ checked: done, disabled }}
+      disabled={disabled}
+      hitSlop={12}
       onPress={() => {
         tap(done ? 'light' : 'success');
         onPress();
       }}
       style={[
         styles.check,
-        { width: size, height: size, borderRadius: size / 2 },
-        done && { backgroundColor: colors.success, borderColor: colors.success },
+        { width: size, height: size, borderRadius: size / 2, opacity: disabled ? 0.4 : 1 },
+        done && { backgroundColor: colors.accent, borderColor: colors.accent },
       ]}
     >
-      {done ? <Text style={{ color: '#0E2A20', fontWeight: '800', fontSize: size * 0.5 }}>✓</Text> : null}
+      {done ? <Icon name="check" size={size * 0.62} color={colors.white} /> : null}
     </Pressable>
+  );
+}
+
+/** A small square checkbox (used for form toggles like "Set a goal"). */
+export function Box({ checked, onPress }: { checked: boolean; onPress: () => void }) {
+  return (
+    <Pressable
+      hitSlop={10}
+      onPress={() => {
+        tap();
+        onPress();
+      }}
+      style={{
+        width: 22,
+        height: 22,
+        borderRadius: 6,
+        borderWidth: 1.5,
+        borderColor: checked ? colors.dark : colors.faint,
+        backgroundColor: checked ? colors.dark : 'transparent',
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+    >
+      {checked ? <Icon name="check" size={16} color={colors.white} /> : null}
+    </Pressable>
+  );
+}
+
+export function HabitTile({ habit, size = 46 }: { habit: Pick<Habit, 'icon' | 'emoji' | 'color'>; size?: number }) {
+  const c = TILE_COLORS[habit.color ?? 'peach'];
+  return (
+    <View
+      style={{
+        width: size,
+        height: size,
+        borderRadius: size * 0.3,
+        backgroundColor: c.bg,
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+    >
+      {habit.icon ? (
+        <Icon name={habit.icon as IconName} size={size * 0.52} color={c.fg} />
+      ) : (
+        <Text style={{ fontSize: size * 0.45 }}>{habit.emoji}</Text>
+      )}
+    </View>
   );
 }
 
@@ -183,12 +291,12 @@ export function Input(props: TextInputProps) {
     <TextInput
       placeholderTextColor={colors.faint}
       {...props}
-      style={[styles.input, props.multiline && { minHeight: 80, textAlignVertical: 'top' }, props.style]}
+      style={[styles.input, props.multiline && { minHeight: 90, textAlignVertical: 'top' }, props.style]}
     />
   );
 }
 
-export function Muted({ children, style }: { children: ReactNode; style?: StyleProp<any> }) {
+export function Muted({ children, style }: { children: ReactNode; style?: StyleProp<TextStyle> }) {
   return <Text style={[styles.muted, style]}>{children}</Text>;
 }
 
@@ -196,9 +304,7 @@ export function Empty({ emoji, title, body }: { emoji: string; title: string; bo
   return (
     <Card style={{ alignItems: 'center', paddingVertical: space.xl }}>
       <Text style={{ fontSize: 40, marginBottom: space.sm }}>{emoji}</Text>
-      <Text style={[styles.sectionTitle, { textTransform: 'none', letterSpacing: 0, color: colors.text, fontSize: 17 }]}>
-        {title}
-      </Text>
+      <Text style={{ fontSize: 17, fontWeight: '700' }}>{title}</Text>
       <Muted style={{ textAlign: 'center', marginTop: space.xs }}>{body}</Muted>
     </Card>
   );
@@ -206,67 +312,75 @@ export function Empty({ emoji, title, body }: { emoji: string; title: string; bo
 
 export const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
-  scroll: { padding: space.lg, paddingBottom: 48 },
-  title: { color: colors.text, fontSize: 30, fontWeight: '800', letterSpacing: -0.5 },
-  sub: { color: colors.muted, fontSize: 14, fontWeight: '600', marginBottom: 2 },
+  scroll: { padding: 20, paddingBottom: 120 },
+  title: { fontSize: 32, fontWeight: '700', letterSpacing: -0.6, lineHeight: 38 },
+  sub: { color: colors.muted, fontSize: 15, marginTop: 4 },
   sectionHead: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: space.sm,
+    marginBottom: space.md,
   },
-  sectionTitle: {
-    color: colors.muted,
-    fontSize: 13,
-    fontWeight: '700',
-    textTransform: 'uppercase',
-    letterSpacing: 1,
-  },
+  sectionTitle: { fontSize: 20, fontWeight: '700', letterSpacing: -0.2 },
   card: {
     backgroundColor: colors.card,
-    borderRadius: radius.md,
-    padding: space.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
+    borderRadius: radius.lg,
+    padding: 18,
+    ...shadow,
   },
   button: {
-    paddingVertical: 14,
-    paddingHorizontal: 20,
-    borderRadius: radius.md,
+    flexDirection: 'row',
+    gap: 8,
+    paddingVertical: 17,
+    paddingHorizontal: 24,
+    borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  buttonSmall: { paddingVertical: 8, paddingHorizontal: 14, borderRadius: radius.sm },
+  buttonSmall: { paddingVertical: 10, paddingHorizontal: 18 },
   buttonText: { fontSize: 16, fontWeight: '700' },
   chip: {
-    paddingVertical: 8,
-    paddingHorizontal: 14,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: colors.border,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+    borderRadius: radius.pill,
     backgroundColor: colors.card,
     marginRight: space.sm,
     marginBottom: space.sm,
   },
-  chipText: { color: colors.muted, fontWeight: '600', fontSize: 14 },
+  chipText: { color: colors.text, fontWeight: '600', fontSize: 14 },
   check: {
-    borderWidth: 2,
+    borderWidth: 1.5,
     borderColor: colors.faint,
+    backgroundColor: colors.card,
     alignItems: 'center',
     justifyContent: 'center',
   },
   track: { backgroundColor: colors.cardHi, overflow: 'hidden', width: '100%' },
   input: {
     backgroundColor: colors.card,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.sm,
+    borderRadius: radius.md,
     color: colors.text,
-    paddingHorizontal: space.md,
-    paddingVertical: 12,
+    paddingHorizontal: 18,
+    paddingVertical: 16,
     fontSize: 16,
+    fontFamily: fonts.medium,
   },
   muted: { color: colors.muted, fontSize: 14, lineHeight: 20 },
   row: { flexDirection: 'row', alignItems: 'center' },
   wrap: { flexDirection: 'row', flexWrap: 'wrap' },
+  fab: {
+    position: 'absolute',
+    right: 22,
+    bottom: 22,
+    width: 62,
+    height: 62,
+    borderRadius: 31,
+    backgroundColor: colors.brown,
+    alignItems: 'center',
+    justifyContent: 'center',
+    boxShadow: '0px 8px 20px rgba(91, 42, 16, 0.35)',
+  },
 });

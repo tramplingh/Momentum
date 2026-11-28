@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
-import { Button, Card, Chip, Input, Muted, Screen, Section, styles, tap, Title } from '../../components/ui';
+import { useState } from 'react';
+import { Pressable, View } from 'react-native';
+import { Button, Card, Chip, Input, Muted, Screen, Section, styles, tap, Title, Text } from '../../components/ui';
 import { dayKey, formatDayLong, parseDayKey } from '../../lib/date';
 import { BLOCKERS, focusMinutesOn, useStore } from '../../lib/store';
 import { colors, radius, space } from '../../lib/theme';
@@ -21,11 +21,8 @@ export default function Reflect() {
   const [blockers, setBlockers] = useState<string[]>(existing?.blockers ?? []);
   const [blockerNote, setBlockerNote] = useState(existing?.blockerNote ?? '');
   const [tomorrow, setTomorrow] = useState(existing?.tomorrow ?? '');
-  const [editing, setEditing] = useState(!existing);
-
-  useEffect(() => {
-    if (!existing) setEditing(true);
-  }, [existing]);
+  const [editRequested, setEditing] = useState(false);
+  const editing = !existing || editRequested;
 
   const doneToday = habits.filter((h) => completions[today]?.includes(h.id)).length;
   const focusToday = focusMinutesOn(sessions, today);

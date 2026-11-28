@@ -32,7 +32,8 @@
         {
           "color": "#FF8A5B"
         }
-      ]
+      ],
+      "expo-font"
     ],
     "scheme": "momentum",
     "backgroundColor": "#14121F",

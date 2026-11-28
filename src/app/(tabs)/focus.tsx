@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Text, View } from 'react-native';
-import { Button, Card, Chip, Input, Muted, ProgressBar, Screen, Section, styles, tap, Title } from '../../components/ui';
+import { View } from 'react-native';
+import { Button, Card, Chip, Input, Muted, ProgressBar, Screen, Section, styles, tap, Title, Text } from '../../components/ui';
 import { dayKey, formatCountdown } from '../../lib/date';
 import { focusMinutesOn, nextStep, useStore } from '../../lib/store';
 import { extendTimer, startTimer, stopTimer } from '../../lib/timer';
@@ -9,11 +9,10 @@ import { colors, space } from '../../lib/theme';
 const LENGTHS = [2, 10, 25, 45];
 
 function useNow(active: boolean) {
-  const [now, setNow] = useState(Date.now());
+  const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     if (!active) return;
-    setNow(Date.now());
-    const id = setInterval(() => setNow(Date.now()), 500);
+    const id = setInterval(() => setNow(Date.now()), 250);
     return () => clearInterval(id);
   }, [active]);
   return now;

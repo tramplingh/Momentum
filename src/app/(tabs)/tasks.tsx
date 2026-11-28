@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
-import { Button, Card, Empty, Input, Muted, ProgressBar, Screen, Section, styles, Title } from '../../components/ui';
+import { Pressable, View } from 'react-native';
+import { Button, Card, Empty, Input, Muted, ProgressBar, Screen, Section, styles, Title, Text } from '../../components/ui';
 import { nextStep, Task, useStore } from '../../lib/store';
 import { colors, space } from '../../lib/theme';
 

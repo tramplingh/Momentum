@@ -1,5 +1,5 @@
-import { Platform, Pressable, Switch, Text, View } from 'react-native';
-import { Button, Card, Muted, Screen, Section, styles } from '../components/ui';
+import { Platform, Pressable, Switch, View } from 'react-native';
+import { Button, Card, Input, Muted, Screen, Section, styles, Text } from '../components/ui';
 import { formatTime, minutesToTime, timeToMinutes } from '../lib/date';
 import { initNotifications, sendTestNotification } from '../lib/notifications';
 import { ROUTINE_META, ROUTINES, useStore } from '../lib/store';
@@ -67,6 +67,15 @@ export default function Settings() {
 
   return (
     <Screen edges={['bottom']}>
+      <Section title="Your name">
+        <Input
+          defaultValue={settings.name}
+          placeholder="What should we call you?"
+          onEndEditing={(e) => update({ name: e.nativeEvent.text.trim() })}
+          onBlur={(e) => update({ name: ((e.nativeEvent as unknown as { text?: string }).text ?? settings.name).trim() })}
+        />
+      </Section>
+
       <Section title="Routine start times">
         <Card style={{ paddingVertical: 0 }}>
           {ROUTINES.map((r, i) => (
