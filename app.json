@@ -5,13 +5,13 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "dark",
+    "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#14121F",
+        "backgroundColor": "#F6F1ED",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -30,13 +30,13 @@
       [
         "expo-notifications",
         {
-          "color": "#FF8A5B"
+          "color": "#F7731C"
         }
       ],
       "expo-font"
     ],
     "scheme": "momentum",
-    "backgroundColor": "#14121F",
+    "backgroundColor": "#F6F1ED",
     "experiments": {
       "typedRoutes": false
     }
